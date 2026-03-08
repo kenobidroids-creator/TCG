@@ -4,13 +4,15 @@ const G = {
   money: 500,
   day: 1,
   shopOpen: false,
-  shopElapsed: 0,      // ms elapsed while open today
+  shopClosing: false,
+  shopElapsed: 0,
 
   shelf: [{ productId: 'pack_set1', qty: 0, price: 5 }],
-  playerPacks: 0,      // packs player can personally open
+  playerPacks: 0,
 
-  collection: [],      // [{ cardId, qty }]
+  collection: [],
   patrons: [],
+  counterQueue: [],   // ordered array of patron ids waiting/paying
 
   dayStats: { moneyIn:0, moneyOut:0, packsSold:0, packsOpened:0 },
 
@@ -19,7 +21,6 @@ const G = {
   nextPid: 1,
   totalDays: 0,
 
-  // Animated cash counter for HUD
   _displayMoney: 500,
 };
 
@@ -100,4 +101,6 @@ function loadGame() {
 function resetDay() {
   G.dayStats = { moneyIn:0, moneyOut:0, packsSold:0, packsOpened:0 };
   G.shopElapsed = 0;
+  G.counterQueue = [];
+  G.patrons = [];
 }

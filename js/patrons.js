@@ -2,162 +2,209 @@
 
 // Patron states
 const PS = {
-  ENTERING:          'ENTERING',
-  BROWSING:          'BROWSING',
-  DECIDING:          'DECIDING',
-  WALKING_TO_COUNTER:'WALKING_TO_COUNTER',
-  PAYING:            'PAYING',
-  LEAVING:           'LEAVING',
-  GONE:              'GONE',
+  ENTERING:  'ENTERING',
+  BROWSING:  'BROWSING',
+  DECIDING:  'DECIDING',
+  QUEUING:   'QUEUING',   // walking to queue slot
+  WAITING:   'WAITING',   // standing in queue (not at front)
+  PAYING:    'PAYING',    // at counter, transaction in progress
+  LEAVING:   'LEAVING',
+  GONE:      'GONE',
 };
 
-const PATRON_SPEED = 80;  // pixels per second
+const PATRON_SPEED = 90;  // px/s
 
+// ── Spawn ──────────────────────────────────────────────────
 function spawnPatron() {
-  const qty = shelfQty('pack_set1');
-  if (qty === 0) return;  // no stock → no new customers
+  if (shelfQty('pack_set1') === 0)    return;
+  if (G.patrons.length >= MAX_PATRONS) return;
 
-  const colorIdx = Math.floor(Math.random() * CUST_PALETTE.length);
-  const hairColors = ['#111','#3a2200','#8b4513','#cc9900','#cc3333','#334499'];
+  const hairColors = ['#111','#3a2200','#8b4513','#cc9900','#cc3333','#334499','#666'];
+  const colorIdx   = Math.floor(Math.random() * CUST_PALETTE.length);
 
   const p = {
-    id: G.nextPid++,
-    x: WP.SPAWN.x + (Math.random() - 0.5) * 20,
-    y: WP.SPAWN.y,
-    color: CUST_PALETTE[colorIdx],
-    hairColor: hairColors[Math.floor(Math.random() * hairColors.length)],
-    name: CUST_NAMES[Math.floor(Math.random() * CUST_NAMES.length)],
-    state: PS.ENTERING,
+    id:         G.nextPid++,
+    x:          WP.SPAWN.x,
+    y:          WP.SPAWN.y,
+    color:      CUST_PALETTE[colorIdx],
+    hairColor:  hairColors[Math.floor(Math.random() * hairColors.length)],
+    name:       CUST_NAMES[Math.floor(Math.random() * CUST_NAMES.length)],
+    state:      PS.ENTERING,
     stateTimer: 0,
-    browseTime: 3000 + Math.random() * 5000,
-    browseDt: 0,
-    product: null,
-    waypoints: [],
-    tx: WP.ENTRY.x + (Math.random() - 0.5) * 32,
-    ty: WP.ENTRY.y,
+    browseTime: 3000 + Math.random() * 4000,
+    browseDt:   0,
+    product:    null,
+    holding:    false,
+    waypoints:  buildPath(WP.SPAWN.x, WP.SPAWN.y, WP.BROWSE.x, WP.BROWSE.y),
+    queueIndex: -1,
   };
+
   G.patrons.push(p);
   showToast(`${p.name} enters the shop`, '👤');
   fireTutorial('first_customer');
 }
 
+// ── Main update loop ───────────────────────────────────────
 function updatePatrons(dt) {
-  const toRemove = [];
-  for (const p of G.patrons) {
-    updatePatron(p, dt);
-    if (p.state === PS.GONE) toRemove.push(p.id);
-  }
-  // Clean up gone patrons after a delay so the animation finishes
+  for (const p of G.patrons) updatePatron(p, dt);
   G.patrons = G.patrons.filter(p => p.state !== PS.GONE);
 }
 
 function updatePatron(p, dt) {
-  const dtMs = dt;
-
-  // Move towards target
-  const dx = p.tx - p.x;
-  const dy = p.ty - p.y;
-  const dist = Math.sqrt(dx*dx + dy*dy);
-  const arrived = dist < 3;
-
-  if (!arrived) {
-    const speed = PATRON_SPEED * (dt / 1000);
-    const frac = Math.min(1, speed / dist);
-    p.x += dx * frac;
-    p.y += dy * frac;
+  // Move along waypoints
+  if (p.waypoints.length > 0) {
+    const wp  = p.waypoints[0];
+    const dx  = wp.x - p.x;
+    const dy  = wp.y - p.y;
+    const d   = Math.sqrt(dx * dx + dy * dy);
+    if (d < 3) {
+      p.waypoints.shift();
+    } else {
+      const spd = PATRON_SPEED * (dt / 1000);
+      const f   = Math.min(1, spd / d);
+      p.x += dx * f;
+      p.y += dy * f;
+    }
   }
 
-  // State machine
+  const arrived = p.waypoints.length === 0;
+
   switch (p.state) {
 
     case PS.ENTERING:
-      if (arrived) {
-        setState(p, PS.BROWSING);
-        p.tx = WP.BROWSE.x + (Math.random() - 0.5) * 48;
-        p.ty = WP.BROWSE.y + (Math.random() - 0.5) * 16;
-      }
+      if (arrived) setState(p, PS.BROWSING);
       break;
 
     case PS.BROWSING:
-      p.browseDt += dtMs;
-      if (p.browseDt >= p.browseTime) {
-        // Decide
-        const qty = shelfQty('pack_set1');
-        if (qty > 0) {
-          setState(p, PS.DECIDING);
-        } else {
-          // Nothing to buy → leave disappointed
-          leavePatron(p);
-        }
-      }
+      p.browseDt += dt;
+      // Shop closing → leave immediately
+      if (G.shopClosing) { leavePatron(p); break; }
+      if (p.browseDt >= p.browseTime) setState(p, PS.DECIDING);
       break;
 
     case PS.DECIDING:
-      p.stateTimer += dtMs;
-      if (p.stateTimer >= 800) {
-        if (Math.random() < 0.82) {
-          // Pick up pack
-          const slot = shelfSlot('pack_set1');
-          if (slot && slot.qty > 0) {
-            slot.qty--;
-            p.product = 'pack_set1';
-            setState(p, PS.WALKING_TO_COUNTER);
-            p.tx = WP.PAY.x + (Math.random() - 0.5) * 20;
-            p.ty = WP.PAY.y + (Math.random() - 0.5) * 8;
-            fireTutorial('first_sale_potential');
-          } else {
-            leavePatron(p);
-          }
+      p.stateTimer += dt;
+      if (p.stateTimer < 600) break;
+      {
+        const qty = shelfQty('pack_set1');
+        const wantsToQueue = G.counterQueue.length < MAX_QUEUE;
+        if (!G.shopClosing && qty > 0 && Math.random() < 0.82 && wantsToQueue) {
+          shelfSlot('pack_set1').qty--;
+          p.product = 'pack_set1';
+          p.holding = true;
+          joinQueue(p);
         } else {
           leavePatron(p);
         }
       }
       break;
 
-    case PS.WALKING_TO_COUNTER:
+    case PS.QUEUING:
       if (arrived) {
+        setState(p, PS.WAITING);
+        tryAdvanceToPayment(p);
+      }
+      break;
+
+    case PS.WAITING:
+      // Promoted to PAYING when they reach front of queue
+      if (G.counterQueue[0] === p.id) {
         setState(p, PS.PAYING);
       }
       break;
 
     case PS.PAYING:
-      p.stateTimer += dtMs;
-      if (p.stateTimer >= 600) {
-        // Complete sale
-        if (p.product) {
-          const prod = PRODUCTS[p.product];
-          addMoney(prod.sellPrice);
-          G.dayStats.packsSold++;
-          showToast(`${p.name} bought a pack  +$${prod.sellPrice}`, '💰');
-          fireTutorial('first_sale');
-        }
+      p.stateTimer += dt;
+      if (p.stateTimer >= 900) {
+        const prod = PRODUCTS[p.product];
+        addMoney(prod.sellPrice);
+        G.dayStats.packsSold++;
+        p.holding = false;
+        showToast(`${p.name} bought a pack  +$${prod.sellPrice}`, '💰');
+        fireTutorial('first_sale');
+        removeFromQueue(p);
         leavePatron(p);
       }
       break;
 
     case PS.LEAVING:
-      if (arrived || p.y < WP.SPAWN.y + 20) {
+      if (arrived || p.y < WP.SPAWN.y + 10) {
         p.state = PS.GONE;
+        onPatronGone();
       }
       break;
   }
 }
 
-function setState(p, newState) {
-  p.state = newState;
-  p.stateTimer = 0;
+// ── Queue management ───────────────────────────────────────
+function joinQueue(p) {
+  const idx = G.counterQueue.length;
+  G.counterQueue.push(p.id);
+  p.queueIndex = idx;
+  const qp = getQueuePos(idx);
+  p.waypoints = buildPath(p.x, p.y, qp.x, qp.y);
+  setState(p, PS.QUEUING);
+}
+
+function tryAdvanceToPayment(p) {
+  if (G.counterQueue[0] === p.id) setState(p, PS.PAYING);
+}
+
+function removeFromQueue(p) {
+  const idx = G.counterQueue.indexOf(p.id);
+  if (idx !== -1) G.counterQueue.splice(idx, 1);
+  p.queueIndex = -1;
+  // Slide remaining queue members forward one slot
+  G.counterQueue.forEach((pid, i) => {
+    const patron = G.patrons.find(pa => pa.id === pid);
+    if (!patron) return;
+    patron.queueIndex = i;
+    if (patron.state === PS.WAITING) {
+      // Smoothly walk to new closer position
+      const qp = getQueuePos(i);
+      patron.waypoints = [qp];
+      // Promote front of queue
+      if (i === 0) setState(patron, PS.PAYING);
+    }
+  });
 }
 
 function leavePatron(p) {
+  // Remove from queue if queued
+  const qi = G.counterQueue.indexOf(p.id);
+  if (qi !== -1) {
+    G.counterQueue.splice(qi, 1);
+    // Slide remaining forward
+    G.counterQueue.forEach((pid, i) => {
+      const patron = G.patrons.find(pa => pa.id === pid);
+      if (!patron) return;
+      patron.queueIndex = i;
+      if (patron.state === PS.WAITING) {
+        patron.waypoints = [getQueuePos(i)];
+        if (i === 0) setState(patron, PS.PAYING);
+      }
+    });
+  }
+  // Drop held pack back on shelf
+  if (p.holding && p.product) {
+    shelfSlot(p.product).qty++;
+    p.holding = false;
+  }
   setState(p, PS.LEAVING);
-  p.tx = WP.EXIT.x + (Math.random() - 0.5) * 20;
-  p.ty = WP.EXIT.y;
+  p.waypoints = buildPath(p.x, p.y, WP.EXIT.x, WP.EXIT.y);
 }
 
-// Check if shelf is running low
+function setState(p, s) { p.state = s; p.stateTimer = 0; }
+
+// Called when a patron finishes leaving
+function onPatronGone() {
+  if (G.shopClosing) {
+    const active = G.patrons.filter(p => p.state !== PS.GONE).length;
+    if (active === 0) finalizeDayClose();
+  }
+}
+
 function checkStockWarning() {
   const qty = shelfQty('pack_set1');
-  if (qty > 0 && qty <= 5) {
-    fireTutorial('low_stock');
-  }
+  if (qty > 0 && qty <= 5) fireTutorial('low_stock');
 }

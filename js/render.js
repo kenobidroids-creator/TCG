@@ -10,12 +10,11 @@ function initRender() {
   ctx.imageSmoothingEnabled = false;
 }
 
-// Main render — called every frame
 function render(dt) {
   ctx.clearRect(0, 0, CW, CH);
-
   drawRoom();
-  drawShelfInventory();
+  drawQueueMarkers();
+  drawShopkeeper(ctx);
   drawPatrons();
   drawDayProgress();
   drawVignette();
@@ -26,98 +25,135 @@ function drawRoom() {
   for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLS; col++) {
       const px = col * TILE, py = row * TILE;
-      const tileType = ROOM_MAP[row][col];
-      switch (tileType) {
-        case T.FLOOR:    drawFloorTile(ctx, px, py); break;
-        case T.WALL:     drawWallTile(ctx, px, py, row, col); break;
-        case T.DOOR:     drawFloorTile(ctx, px, py); drawDoorTile(ctx, px, py); break;
-        case T.SHELF:    drawFloorTile(ctx, px, py); drawShelfUnit(ctx, px, py); break;
-        case T.COUNTER:  drawFloorTile(ctx, px, py); drawCounterTile(ctx, px, py, false); break;
-        case T.REGISTER: drawFloorTile(ctx, px, py); drawCounterTile(ctx, px, py, true); break;
+      const t  = ROOM_MAP[row][col];
+      switch (t) {
+        case T.FLOOR:
+          drawFloorTile(ctx, px, py); break;
+        case T.WALL:
+          drawWallTile(ctx, px, py, row, col); break;
+        case T.DOOR:
+          drawFloorTile(ctx, px, py); drawDoorTile(ctx, px, py); break;
+        case T.SHELF:
+          drawFloorTile(ctx, px, py); drawShelfUnit(ctx, px, py); break;
+        case T.COUNTER:
+          drawFloorTile(ctx, px, py); drawCounterTile(ctx, px, py, false); break;
+        case T.REGISTER:
+          drawFloorTile(ctx, px, py); drawCounterTile(ctx, px, py, true); break;
       }
     }
   }
 
-  // Shop sign above door
+  // Shelf stock overlay
+  const qty = shelfQty('pack_set1');
+  if (qty > 0) drawShelfPacks(ctx, qty);
+  else         drawSoldOutShelf(ctx);
+
+  // Shop sign on back wall
   ctx.fillStyle = '#1a1020';
-  ctx.fillRect(6*TILE, 0, 8*TILE, 14);
+  ctx.fillRect(5 * TILE, 0, 10 * TILE, 16);
   ctx.fillStyle = '#e8aa20';
   ctx.font = 'bold 9px monospace';
   ctx.textAlign = 'center';
-  ctx.fillText('✦ CARD CORNER ✦', CW/2, 11);
+  ctx.fillText('✦ CARD CORNER ✦', CW / 2, 11);
   ctx.textAlign = 'left';
 
+  // Labels
   // Shelf label
-  const qty = shelfQty('pack_set1');
-  if (qty > 0) {
-    drawShelfStock(ctx, qty, MAX_SHELF_QTY);
-  } else {
-    drawSoldOut(ctx);
-  }
-
-  // Counter label
-  ctx.fillStyle = '#886644';
+  ctx.fillStyle = '#998866';
   ctx.font = '8px monospace';
   ctx.textAlign = 'center';
-  ctx.fillText('REGISTER', 7.5*TILE, 11*TILE + 24);
+  ctx.fillText('SHELF', SHELF_COL * TILE + TILE / 2, SHELF_ROWS[SHELF_ROWS.length - 1] * TILE + TILE + 10);
+
+  // Counter / register label
+  ctx.fillStyle = '#886644';
+  ctx.fillText('COUNTER', COUNTER_COL * TILE + TILE / 2, COUNTER_ROWS[COUNTER_ROWS.length - 1] * TILE + TILE + 10);
   ctx.textAlign = 'left';
 
-  // "Click shelf to open a pack" hint
-  if (G.playerPacks > 0 && !G.shopOpen) {
-    ctx.fillStyle = 'rgba(255,220,50,0.85)';
+  // Pack hint (when player has personal packs and shop is closed)
+  if (G.playerPacks > 0 && !G.shopOpen && !G.shopClosing) {
+    ctx.fillStyle = 'rgba(255,220,50,0.90)';
     ctx.font = '8px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(`▲ ${G.playerPacks} pack${G.playerPacks>1?'s':''} — click shelf to open!`, CW/2, SHELF_ROW*TILE - 4);
+    ctx.fillText(
+      `▲ ${G.playerPacks} pack${G.playerPacks > 1 ? 's' : ''} ready — click shelf!`,
+      CW / 2, SHELF_ROWS[0] * TILE - 4
+    );
     ctx.textAlign = 'left';
   }
 }
 
-// ── Shelf inventory count label ────────────────────────────
-function drawShelfInventory() {
-  const qty = shelfQty('pack_set1');
-  const py = SHELF_ROW * TILE - 14;
-  ctx.fillStyle = qty > 0 ? '#aaffaa' : '#ff6666';
-  ctx.font = '8px monospace';
-  ctx.textAlign = 'right';
-  ctx.fillText(qty > 0 ? `${qty} packs` : 'OUT', (SHELF_COLS[1]+1)*TILE - 4, py);
-  ctx.textAlign = 'left';
+// ── Queue position markers ─────────────────────────────────
+function drawQueueMarkers() {
+  if (!G.shopOpen && !G.shopClosing) return;
+  for (let i = 0; i < MAX_QUEUE; i++) {
+    const qp = getQueuePos(i);
+    const occupied = G.counterQueue.length > i;
+    ctx.fillStyle = occupied ? 'rgba(255,220,80,0.18)' : 'rgba(255,255,255,0.06)';
+    ctx.fillRect(qp.x - 10, qp.y - 10, 20, 20);
+    ctx.strokeStyle = occupied ? 'rgba(255,220,80,0.35)' : 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(qp.x - 10, qp.y - 10, 20, 20);
+    if (!occupied && i === 0) {
+      ctx.fillStyle = 'rgba(255,220,80,0.4)';
+      ctx.font = '6px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('PAY', qp.x, qp.y + 2);
+      ctx.textAlign = 'left';
+    }
+  }
 }
 
 // ── Patrons ────────────────────────────────────────────────
 function drawPatrons() {
-  // Sort by y so closer patrons render on top
-  const sorted = [...G.patrons].sort((a, b) => a.y - b.y);
-  for (const p of sorted) {
-    if (p.state === 'GONE') continue;
-    drawCustomer(ctx, p);
-  }
+  const sorted = [...G.patrons]
+    .filter(p => p.state !== PS.GONE)
+    .sort((a, b) => a.y - b.y);
+  for (const p of sorted) drawCustomer(ctx, p);
 }
 
-// ── Day progress bar ───────────────────────────────────────
+// ── Day progress bar with in-game clock ───────────────────
 function drawDayProgress() {
-  if (!G.shopOpen) return;
+  if (!G.shopOpen && !G.shopClosing) return;
   const ratio = Math.min(1, G.shopElapsed / SHOP_DURATION_MS);
   const bw = CW - 20, bh = 5;
   const bx = 10, by = CH - 8;
 
+  // Track
   ctx.fillStyle = '#111';
   ctx.fillRect(bx, by, bw, bh);
+  // Fill
   ctx.fillStyle = ratio > 0.8 ? '#ff6644' : '#44aaff';
   ctx.fillRect(bx, by, bw * ratio, bh);
+  // Border
   ctx.strokeStyle = '#333';
   ctx.lineWidth = 1;
   ctx.strokeRect(bx, by, bw, bh);
 
-  // Time label
-  const minutesLeft = Math.round((1 - ratio) * 60);
+  // In-game clock: 9am → 6pm = 9 hours mapped to ratio
+  const totalMinutes = 9 * 60;
+  const elapsedMin   = Math.round(ratio * totalMinutes);
+  const hour24       = 9 + Math.floor(elapsedMin / 60);
+  const min          = elapsedMin % 60;
+  const ampm         = hour24 < 12 ? 'am' : 'pm';
+  const hour12       = hour24 > 12 ? hour24 - 12 : hour24;
+  const timeStr      = `${hour12}:${String(min).padStart(2, '0')}${ampm}`;
+
   ctx.fillStyle = '#668';
   ctx.font = '7px monospace';
   ctx.textAlign = 'right';
-  ctx.fillText(`${minutesLeft}min left`, CW - 12, by - 2);
+  ctx.fillText(timeStr, CW - 12, by - 2);
   ctx.textAlign = 'left';
+
+  if (G.shopClosing) {
+    ctx.fillStyle = '#ff8844';
+    ctx.font = 'bold 7px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('CLOSING…', CW / 2, by - 2);
+    ctx.textAlign = 'left';
+  }
 }
 
-// ── Vignette overlay ───────────────────────────────────────
+// ── Vignette ───────────────────────────────────────────────
 function drawVignette() {
   const vg = ctx.createRadialGradient(CW/2, CH/2, CW*0.35, CW/2, CH/2, CW*0.75);
   vg.addColorStop(0, 'rgba(0,0,0,0)');

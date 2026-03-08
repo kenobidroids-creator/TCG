@@ -31,10 +31,12 @@ html, body {
 #game-wrapper {
   display: flex;
   flex-direction: column;
+  height: 100dvh;        /* dynamic viewport height for mobile */
   height: 100vh;
   max-width: 720px;
   margin: 0 auto;
   position: relative;
+  overflow: hidden;
 }
 
 /* ── HUD ──────────────────────────────────────────────── */
@@ -42,32 +44,42 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 12px;
+  padding: 5px 8px;
   background: #0a0a12;
   border-bottom: 2px solid var(--border);
   flex-shrink: 0;
-  min-height: 46px;
-  gap: 8px;
+  gap: 6px;
+  flex-wrap: wrap;          /* wraps on very narrow screens */
+  min-height: 44px;
 }
 
-.hud-left, .hud-right { display: flex; align-items: center; gap: 8px; flex: 1; }
-.hud-right { justify-content: flex-end; }
-.hud-center { font-family: var(--font-px); font-size: 11px; color: var(--accent); letter-spacing: 1px; white-space: nowrap; }
+.hud-left  { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.hud-right { display: flex; align-items: center; gap: 5px; flex-shrink: 0; justify-content: flex-end; flex: 1; }
+.hud-center {
+  font-family: var(--font-px);
+  font-size: clamp(8px, 2vw, 11px);
+  color: var(--accent);
+  letter-spacing: 1px;
+  white-space: nowrap;
+  flex: 1;
+  text-align: center;
+}
 
-.hud-day   { font-family: var(--font-px); font-size: 10px; color: var(--blue); }
-.hud-status { font-family: var(--font-px); font-size: 9px; color: var(--text-dim); }
-.hud-money { font-family: var(--font-px); font-size: 12px; color: var(--green); min-width: 80px; text-align: right; }
+.hud-day    { font-family: var(--font-px); font-size: clamp(8px, 2vw, 10px); color: var(--blue); white-space: nowrap; }
+.hud-status { font-family: var(--font-px); font-size: clamp(7px, 1.8vw, 9px); color: var(--text-dim); white-space: nowrap; }
+.hud-money  { font-family: var(--font-px); font-size: clamp(9px, 2.5vw, 12px); color: var(--green); min-width: 60px; text-align: right; white-space: nowrap; }
 
 .hud-btn {
   font-family: var(--font-px);
-  font-size: 9px;
+  font-size: clamp(7px, 1.8vw, 9px);
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text);
-  padding: 5px 8px;
+  padding: 5px 7px;
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
   white-space: nowrap;
+  min-height: 30px;
 }
 .hud-btn:hover { background: var(--border); border-color: var(--accent); color: var(--accent); }
 .hud-btn.primary { border-color: var(--accent); color: var(--accent); }
@@ -84,12 +96,14 @@ html, body {
   background: #09090f;
   overflow: hidden;
   position: relative;
+  width: 100%;
 }
 
 #game-canvas {
   display: block;
-  max-width: 100%;
-  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
@@ -562,3 +576,42 @@ html, body {
 ::-webkit-scrollbar-track { background: var(--bg); }
 ::-webkit-scrollbar-thumb { background: var(--border); }
 ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+/* ── Mobile responsive overrides ─────────────────────── */
+@media (max-width: 480px) {
+  html, body { font-size: 16px; }
+
+  #hud { padding: 4px 6px; gap: 4px; min-height: 40px; }
+  .hud-center { display: none; }   /* hide title on very narrow screens */
+  .hud-right { gap: 4px; }
+
+  #action-bar { padding: 6px 8px; gap: 4px; }
+  .action-btn { font-size: 8px; padding: 6px 10px; }
+  .shelf-qty-display { font-size: 12px; }
+
+  #toast-container { top: 50px; right: 8px; }
+  .toast { max-width: 200px; font-size: 8px; }
+
+  .panel-inner { padding: 14px; }
+  .card-flip { width: 110px; height: 160px; }
+}
+
+@media (max-width: 360px) {
+  .hud-btn { padding: 4px 5px; }
+  .hud-money { min-width: 50px; }
+}
+
+/* ── Money pop floater ────────────────────────────────── */
+.money-pop {
+  position: fixed;
+  font-family: var(--font-px);
+  font-size: 13px;
+  font-weight: bold;
+  pointer-events: none;
+  z-index: 999;
+  animation: money-float 1.4s ease-out forwards;
+}
+@keyframes money-float {
+  0%   { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-48px); }
+}
