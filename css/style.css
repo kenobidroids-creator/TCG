@@ -19,6 +19,8 @@
 
 html, body {
   height: 100%;
+  /* iOS Safari needs this to not over-scroll */
+  height: -webkit-fill-available;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-vt);
@@ -31,12 +33,13 @@ html, body {
 #game-wrapper {
   display: flex;
   flex-direction: column;
-  height: 100dvh;        /* dynamic viewport height for mobile */
+  /* Stack of fallbacks for mobile browser chrome */
   height: 100vh;
+  height: 100dvh;
+  height: -webkit-fill-available;
   max-width: 720px;
   margin: 0 auto;
   position: relative;
-  overflow: hidden;
 }
 
 /* ── HUD ──────────────────────────────────────────────── */
@@ -48,16 +51,19 @@ html, body {
   background: #0a0a12;
   border-bottom: 2px solid var(--border);
   flex-shrink: 0;
-  gap: 6px;
-  flex-wrap: wrap;          /* wraps on very narrow screens */
   min-height: 44px;
+  gap: 6px;
+  /* Sit below notch on iPhones with Dynamic Island */
+  padding-top: max(5px, env(safe-area-inset-top));
+  padding-left:  max(8px, env(safe-area-inset-left));
+  padding-right: max(8px, env(safe-area-inset-right));
 }
 
 .hud-left  { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.hud-right { display: flex; align-items: center; gap: 5px; flex-shrink: 0; justify-content: flex-end; flex: 1; }
+.hud-right { display: flex; align-items: center; gap: 5px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
 .hud-center {
   font-family: var(--font-px);
-  font-size: clamp(8px, 2vw, 11px);
+  font-size: clamp(8px, 2.2vw, 11px);
   color: var(--accent);
   letter-spacing: 1px;
   white-space: nowrap;
@@ -71,7 +77,7 @@ html, body {
 
 .hud-btn {
   font-family: var(--font-px);
-  font-size: clamp(7px, 1.8vw, 9px);
+  font-size: clamp(7px, 1.9vw, 9px);
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text);
@@ -79,12 +85,16 @@ html, body {
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
   white-space: nowrap;
-  min-height: 30px;
+  min-height: 30px;      /* comfortable touch target */
+  touch-action: manipulation;
 }
-.hud-btn:hover { background: var(--border); border-color: var(--accent); color: var(--accent); }
+.hud-btn:hover  { background: var(--border); border-color: var(--accent); color: var(--accent); }
 .hud-btn.primary { border-color: var(--accent); color: var(--accent); }
 .hud-btn.primary:hover { background: var(--accent); color: #000; }
-.hud-btn.open { border-color: #44ff88; color: #44ff88; }
+.hud-btn.open   { border-color: #44ff88; color: #44ff88; }
+.hud-btn.warn   { border-color: #ff9800; color: #ff9800; }
+.hud-btn.warn:hover { background: #ff9800; color: #000; }
+.hud-btn:disabled { opacity: 0.45; cursor: default; }
 
 /* ── Canvas container ─────────────────────────────────── */
 #canvas-container {
@@ -101,6 +111,7 @@ html, body {
 
 #game-canvas {
   display: block;
+  /* Scale to fill the container while keeping pixel-perfect aspect ratio */
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -123,6 +134,10 @@ html, body {
   align-items: center;
   justify-content: space-around;
   padding: 8px 12px;
+  /* Critical: sit above the home indicator / navigation bar on mobile */
+  padding-bottom: max(10px, calc(6px + env(safe-area-inset-bottom)));
+  padding-left:  max(12px, env(safe-area-inset-left));
+  padding-right: max(12px, env(safe-area-inset-right));
   background: #0a0a12;
   border-top: 2px solid var(--border);
   flex-shrink: 0;
@@ -576,42 +591,3 @@ html, body {
 ::-webkit-scrollbar-track { background: var(--bg); }
 ::-webkit-scrollbar-thumb { background: var(--border); }
 ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
-
-/* ── Mobile responsive overrides ─────────────────────── */
-@media (max-width: 480px) {
-  html, body { font-size: 16px; }
-
-  #hud { padding: 4px 6px; gap: 4px; min-height: 40px; }
-  .hud-center { display: none; }   /* hide title on very narrow screens */
-  .hud-right { gap: 4px; }
-
-  #action-bar { padding: 6px 8px; gap: 4px; }
-  .action-btn { font-size: 8px; padding: 6px 10px; }
-  .shelf-qty-display { font-size: 12px; }
-
-  #toast-container { top: 50px; right: 8px; }
-  .toast { max-width: 200px; font-size: 8px; }
-
-  .panel-inner { padding: 14px; }
-  .card-flip { width: 110px; height: 160px; }
-}
-
-@media (max-width: 360px) {
-  .hud-btn { padding: 4px 5px; }
-  .hud-money { min-width: 50px; }
-}
-
-/* ── Money pop floater ────────────────────────────────── */
-.money-pop {
-  position: fixed;
-  font-family: var(--font-px);
-  font-size: 13px;
-  font-weight: bold;
-  pointer-events: none;
-  z-index: 999;
-  animation: money-float 1.4s ease-out forwards;
-}
-@keyframes money-float {
-  0%   { opacity: 1; transform: translateY(0); }
-  100% { opacity: 0; transform: translateY(-48px); }
-}

@@ -7,10 +7,10 @@ function gameLoop(ts) {
   const dt = ts - lastTime;
   lastTime = ts;
 
-  if (G.shopOpen) {
-    tickShop(dt);
-    updatePatrons(dt);
-  }
+  // tickShop only while open; updatePatrons runs while open OR closing
+  // (patrons finishing their queue/transactions must keep moving)
+  if (G.shopOpen)                  tickShop(dt);
+  if (G.shopOpen || G.shopClosing) updatePatrons(dt);
 
   render(dt);
   requestAnimationFrame(gameLoop);
@@ -22,6 +22,7 @@ function init() {
   initRender();
   initInput();
   refreshHUD();
+  updateShopButtons();
 
   if (!loaded) {
     // First time — show welcome
