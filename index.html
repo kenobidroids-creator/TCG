@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Card Corner — TCG Shop Sim</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=VT323&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="game-wrapper">
+
+  <!-- ── HUD ─────────────────────────────────────────── -->
+  <header id="hud">
+    <div class="hud-left">
+      <span id="hud-day" class="hud-day">Day 1</span>
+      <span id="hud-status" class="hud-status">🔴 CLOSED</span>
+    </div>
+    <div class="hud-center">
+      <span class="shop-title">✦ CARD CORNER ✦</span>
+    </div>
+    <div class="hud-right">
+      <span id="hud-money" class="hud-money">$500.00</span>
+      <button id="btn-restock" class="hud-btn">📦 Restock</button>
+      <button id="btn-toggle-shop" class="hud-btn primary">🔓 Open Shop</button>
+    </div>
+  </header>
+
+  <!-- ── Canvas + overlay ─────────────────────────── -->
+  <div id="canvas-container">
+    <canvas id="game-canvas"></canvas>
+  </div>
+
+  <!-- ── Bottom action bar ────────────────────────── -->
+  <div id="action-bar">
+    <div class="action-item">
+      <button id="btn-open-pack" class="action-btn pack-btn">
+        🃏 Open Packs
+        <span id="pack-badge" class="pack-badge" style="display:none">0</span>
+      </button>
+      <div class="action-label">Personal stash</div>
+    </div>
+    <div class="action-item">
+      <span id="shelf-qty-display" class="shelf-qty-display">0 packs</span>
+      <div class="action-label">On shelf</div>
+    </div>
+    <div class="action-item">
+      <button id="btn-collection" class="action-btn coll-btn">🗃️ Collection</button>
+      <div class="action-label">Your cards</div>
+    </div>
+  </div>
+
+</div><!-- #game-wrapper -->
+
+<!-- ══════════════════════════════════════════════════ -->
+<!-- PANELS                                             -->
+<!-- ══════════════════════════════════════════════════ -->
+
+<!-- Restock Panel -->
+<div id="panel-restock" class="panel hidden" role="dialog">
+  <div class="panel-inner">
+    <div class="panel-header">
+      <h2>📦 Supplier Order</h2>
+      <button class="btn-close" onclick="UI.closeAll()">✕</button>
+    </div>
+    <div id="restock-items"></div>
+    <div class="panel-hint">Shelf max: 36 packs · Personal packs don't go on shelf</div>
+  </div>
+</div>
+
+<!-- Pack Reveal Panel -->
+<div id="panel-pack-reveal" class="panel hidden" role="dialog">
+  <div class="panel-inner reveal-inner">
+    <div class="panel-header">
+      <h2>✨ Pack Opening</h2>
+    </div>
+    <div id="card-reveal-area"></div>
+    <div id="reveal-controls" class="hidden">
+      <button id="btn-keep-all" class="btn-primary large">Keep All Cards</button>
+    </div>
+  </div>
+</div>
+
+<!-- Day Summary Panel -->
+<div id="panel-day-summary" class="panel hidden" role="dialog">
+  <div class="panel-inner summary-inner">
+    <div id="summary-content"></div>
+    <div class="summary-actions">
+      <button id="btn-open-pack-summary" class="btn-secondary">🃏 Open Packs</button>
+      <button id="btn-next-day" class="btn-primary">Next Day →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Collection Panel -->
+<div id="panel-collection" class="panel hidden" role="dialog">
+  <div class="panel-inner collection-inner">
+    <div class="panel-header">
+      <h2>🗃️ Your Collection</h2>
+      <button class="btn-close" onclick="UI.closeAll()">✕</button>
+    </div>
+    <div id="collection-grid"></div>
+  </div>
+</div>
+
+<!-- Tutorial Tooltip -->
+<div id="tutorial-tooltip" class="hidden">
+  <div class="tutorial-inner">
+    <div class="tutorial-icon">💡</div>
+    <span id="tutorial-text"></span>
+    <button id="tutorial-dismiss">Got it!</button>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div id="toast-container"></div>
+
+<!-- Scripts — order matters -->
+<script src="js/config.js"></script>
+<script src="js/state.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/render.js"></script>
+<script src="js/patrons.js"></script>
+<script src="js/cards.js"></script>
+<script src="js/shop.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/input.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
